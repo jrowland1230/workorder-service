@@ -13,9 +13,12 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,26 +37,36 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/work-orders")
 @Tag(name = "Work orders", description = "Maintenance and repair work order operations")
 public class WorkOrderController {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WorkOrderController.class);
     private final WorkOrderService workOrderService;
 
     /** Injects the work-order application service. */
-    public WorkOrderController(WorkOrderService workOrderService) { this.workOrderService = workOrderService; }
+    public WorkOrderController(WorkOrderService workOrderService) {
+        this.workOrderService = workOrderService;
+    }
 
     /** Creates a work order and returns its generated UUID and initial OPEN stage. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a work order")
-    @ApiResponses({@ApiResponse(responseCode = "201", description = "Work order created"), @ApiResponse(responseCode = "400", description = "Invalid request")})
+    @ApiResponses({@ApiResponse(responseCode = "201", description = "Work order created"),
+        @ApiResponse(responseCode = "400", description = "Invalid request")})
     public WorkOrderResponse createWorkOrder(@Valid @RequestBody CreateWorkOrderRequest request,
-                                             @RequestHeader(name = "X-Actor", defaultValue = "api") @jakarta.validation.constraints.Size(max = 200) String actor) {
+                                             @RequestHeader(name = "X-Actor", defaultValue = "api") @jakarta.validation.constraints.Size(max = 200) String actor,
+                                             @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("createWorkOrder", servletRequest, "titleLength=" + request.title().length()
+                + ", descriptionLength=" + request.description().length() + ", actorProvided=" + (actor != null));
         return workOrderService.createWorkOrder(request, actor);
     }
 
     /** Retrieves one work order, including assigned technicians. */
     @GetMapping("/{workOrderId}")
     @Operation(summary = "Get a work order")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Work order found"), @ApiResponse(responseCode = "404", description = "Work order not found")})
-    public WorkOrderResponse getWorkOrder(@Parameter(description = "Work-order UUID") @PathVariable UUID workOrderId) {
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Work order found"),
+        @ApiResponse(responseCode = "404", description = "Work order not found")})
+    public WorkOrderResponse getWorkOrder(@Parameter(description = "Work-order UUID") @PathVariable UUID workOrderId,
+                                          @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("getWorkOrder", servletRequest, "workOrderId=" + workOrderId);
         return workOrderService.getWorkOrder(workOrderId);
     }
 
@@ -63,39 +76,63 @@ public class WorkOrderController {
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Matching work orders")})
     public List<WorkOrderResponse> searchWorkOrders(@Parameter(description = "Filter by lifecycle stage") @RequestParam(required = false) WorkOrderStatus status,
                                                     @Parameter(description = "Filter by assigned technician UUID") @RequestParam(required = false) UUID technicianId,
-                                                    @Parameter(description = "Substring searched in title and description") @RequestParam(required = false) String query) {
+                                                    @Parameter(description = "Substring searched in title and description") @RequestParam(required = false) String query,
+                                                    @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("searchWorkOrders", servletRequest, "status=" + status + ", technicianId=" + technicianId
+                + ", queryProvided=" + (query != null && !query.isBlank()));
         return workOrderService.searchWorkOrders(status, technicianId, query);
     }
 
     /** Adds a technician to the work order using its expected version. */
     @PostMapping("/{workOrderId}/technicians")
     @Operation(summary = "Assign a technician")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Technician assigned"), @ApiResponse(responseCode = "404", description = "Work order or technician not found"), @ApiResponse(responseCode = "409", description = "Stale version or invalid assignment")})
-    public WorkOrderResponse assignTechnician(@PathVariable UUID workOrderId, @Valid @RequestBody AssignTechnicianRequest request) {
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Technician assigned"),
+        @ApiResponse(responseCode = "404", description = "Work order or technician not found"), @ApiResponse(responseCode = "409", description = "Stale version or invalid assignment")})
+    public WorkOrderResponse assignTechnician(@PathVariable UUID workOrderId, @Valid @RequestBody AssignTechnicianRequest request,
+                                               @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("assignTechnician", servletRequest, "workOrderId=" + workOrderId + ", technicianId=" + request.technicianId()
+                + ", version=" + request.version() + ", actorProvided=" + (request.actor() != null));
         return workOrderService.assignTechnician(workOrderId, request);
     }
 
     /** Removes an assignment while work is OPEN or ASSIGNED. */
     @DeleteMapping("/{workOrderId}/technicians")
     @Operation(summary = "Remove a technician assignment")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Technician removed"), @ApiResponse(responseCode = "409", description = "Work has started or version is stale")})
-    public WorkOrderResponse unassignTechnician(@PathVariable UUID workOrderId, @Valid @RequestBody UnassignTechnicianRequest request) {
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Technician removed"),
+        @ApiResponse(responseCode = "409", description = "Work has started or version is stale")})
+    public WorkOrderResponse unassignTechnician(@PathVariable UUID workOrderId, @Valid @RequestBody UnassignTechnicianRequest request,
+                                                @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("unassignTechnician", servletRequest, "workOrderId=" + workOrderId + ", technicianId=" + request.technicianId()
+                + ", version=" + request.version() + ", actorProvided=" + (request.actor() != null));
         return workOrderService.unassignTechnician(workOrderId, request);
     }
 
     /** Changes the lifecycle stage when the actor technician is assigned and the transition is allowed. */
     @PatchMapping("/{workOrderId}/status")
     @Operation(summary = "Update work-order status")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Status updated"), @ApiResponse(responseCode = "409", description = "Transition is invalid or version is stale")})
-    public WorkOrderResponse updateStatus(@PathVariable UUID workOrderId, @Valid @RequestBody UpdateWorkOrderStatusRequest request) {
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Status updated"),
+        @ApiResponse(responseCode = "409", description = "Transition is invalid or version is stale")})
+    public WorkOrderResponse updateStatus(@PathVariable UUID workOrderId, @Valid @RequestBody UpdateWorkOrderStatusRequest request,
+                                          @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("updateStatus", servletRequest, "workOrderId=" + workOrderId + ", status=" + request.status()
+                + ", technicianId=" + request.technicianId() + ", version=" + request.version()
+                + ", actorProvided=" + (request.actor() != null));
         return workOrderService.updateStatus(workOrderId, request);
     }
 
     /** Returns audit events in chronological order. */
     @GetMapping("/{workOrderId}/history")
     @Operation(summary = "Review work-order changes")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Chronological audit history"), @ApiResponse(responseCode = "404", description = "Work order not found")})
-    public List<WorkOrderChangeResponse> getHistory(@PathVariable UUID workOrderId) {
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Chronological audit history"),
+        @ApiResponse(responseCode = "404", description = "Work order not found")})
+    public List<WorkOrderChangeResponse> getHistory(@PathVariable UUID workOrderId,
+                                                    @Parameter(hidden = true) HttpServletRequest servletRequest) {
+        logRequest("getHistory", servletRequest, "workOrderId=" + workOrderId);
         return workOrderService.getHistory(workOrderId);
+    }
+
+    /** Logs an endpoint's name, URI path, and safe parameter summary without request contents. */
+    private void logRequest(String methodName, HttpServletRequest servletRequest, String parameters) {
+        LOGGER.info("method={}, uri={}, parameters={}", methodName, servletRequest.getRequestURI(), parameters);
     }
 }

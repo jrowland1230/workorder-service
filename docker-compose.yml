@@ -23,6 +23,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/appdb
       DB_USER: app
       DB_PASSWORD: secret
+      OTEL_TRACES_EXPORT_ENABLED: ${OTEL_TRACES_EXPORT_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:4318/v1/traces}
     depends_on:
       db:
         condition: service_healthy

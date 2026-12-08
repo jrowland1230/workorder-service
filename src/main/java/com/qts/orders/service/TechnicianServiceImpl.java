@@ -19,7 +19,8 @@ public class TechnicianServiceImpl implements TechnicianService {
     private final WorkOrderMapper workOrderMapper;
 
     /** Injects persistence and mapping collaborators. */
-    public TechnicianServiceImpl(TechnicianRepository technicianRepository, WorkOrderMapper workOrderMapper) {
+    public TechnicianServiceImpl(TechnicianRepository technicianRepository,
+                                 WorkOrderMapper workOrderMapper) {
         this.technicianRepository = technicianRepository;
         this.workOrderMapper = workOrderMapper;
     }

@@ -62,9 +62,15 @@ Before creating or moving classes, inspect the existing source tree and Gradle b
 
 - Instrument public service operations with Micrometer's `@Observed` annotation when execution metrics and tracing context are useful.
 - Enable annotation processing with `management.observations.annotations.enabled=true`; use the Spring Boot `ObservedAspect` auto-configuration and keep the AspectJ weaver dependency available for proxies.
+- Include a Spring Boot Micrometer Tracing implementation (prefer `spring-boot-starter-opentelemetry` with OTLP) so observations can create spans as well as metrics.
+- Use W3C Trace Context (`traceparent`) for inbound and outbound propagation unless an integration requires another format. Keep propagation and export configuration in environment-specific properties; do not hardcode collector credentials or endpoints.
+- Configure OTLP export through `management.opentelemetry.tracing.export.otlp.*` and the `OTEL_EXPORTER_OTLP_*` environment variables. Do not require a collector for local startup; use an explicit environment toggle to enable exporting where a collector is available.
+- Keep OTLP metrics export independently configurable from trace export; do not enable a second metrics pipeline just by adding tracing support.
+- Preserve trace and span IDs in correlated logs through Spring Boot's tracing MDC support. Do not use trace IDs, span IDs, work-order IDs, actor names, or other per-request values as metric tags.
+- For outbound HTTP calls, build clients with Spring Boot's auto-configured `RestClient.Builder` or `WebClient.Builder` so trace context is propagated.
 - Give observations stable names and contextual names, such as `workorder.service.create` and `workOrderCreate`. Do not add work order IDs, technician names, actor values, or other per-request data as low-cardinality metric tags.
 - Avoid duplicate manual observations, timers, or counters for operations already covered by `@Observed` unless they provide a distinct measurement.
-- Add or update tests to verify annotated service calls publish observation metrics.
+- Add or update tests to verify annotated service calls publish observation metrics and HTTP requests continue a supplied `traceparent` when tracing is enabled.
 
 ## PostgreSQL and Flyway
 

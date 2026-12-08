@@ -6,4 +6,9 @@ import java.util.List;
 import java.util.UUID;
 
 /** Work-order API representation, including all assigned technicians and its concurrency version. */
-public record WorkOrderResponse(UUID id, String title, String description, WorkOrderStatus status, long version, Instant createdAt, Instant updatedAt, List<TechnicianResponse> technicians) { }
+public record WorkOrderResponse(UUID id, String title, String description,
+    WorkOrderStatus status,
+    long version,
+    Instant createdAt,
+    Instant updatedAt,
+    List<TechnicianResponse> technicians) { }

@@ -13,10 +13,28 @@ import com.qts.orders.exception.BusinessConflictException;
 import com.qts.orders.service.TechnicianService;
 import com.qts.orders.service.WorkOrderService;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -24,6 +42,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** PostgreSQL integration test for the full create, assign, progress, search and audit workflow. */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
+@AutoConfigureMockMvc
+@Import(WorkOrderWorkflowIntegrationTest.TraceCaptureConfiguration.class)
 class WorkOrderWorkflowIntegrationTest {
     @Container
     @ServiceConnection
@@ -32,6 +52,9 @@ class WorkOrderWorkflowIntegrationTest {
     @Autowired private TechnicianService technicianService;
     @Autowired private WorkOrderService workOrderService;
     @Autowired private MeterRegistry meterRegistry;
+    @Autowired private MockMvc mockMvc;
+    private static final AtomicReference<String> CAPTURED_TRACE_ID = new AtomicReference<>();
+    private static final AtomicReference<String> CAPTURED_SERVICE_TRACE_ID = new AtomicReference<>();
 
     /** Demonstrates two technicians modifying one order, version conflict detection and immutable history. */
     @Test
@@ -60,5 +83,72 @@ class WorkOrderWorkflowIntegrationTest {
         assertThat(history.getFirst().action().name()).isEqualTo("CREATED");
         assertThat(history.getLast().newValue()).isEqualTo("IN_PROGRESS");
         assertThat(meterRegistry.find("workorder.service.create").timer()).isNotNull();
+    }
+
+    /** Confirms a W3C traceparent is extracted for the MVC request that invokes an observed service. */
+    @Test
+    void continuesIncomingW3cTraceparentThroughTheObservedRequest() throws Exception {
+        String expectedTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        CAPTURED_TRACE_ID.set(null);
+        CAPTURED_SERVICE_TRACE_ID.set(null);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/technicians")
+                        .header("traceparent", "00-" + expectedTraceId + "-00f067aa0ba902b7-01"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+
+        assertThat(CAPTURED_TRACE_ID.get()).isEqualTo(expectedTraceId);
+        assertThat(CAPTURED_SERVICE_TRACE_ID.get()).isEqualTo(expectedTraceId);
+    }
+
+    /** Confirms the HTTP server starts a new trace when an incoming request has no traceparent. */
+    @Test
+    void createsTraceContextForRequestWithoutTraceparent() throws Exception {
+        CAPTURED_TRACE_ID.set(null);
+        CAPTURED_SERVICE_TRACE_ID.set(null);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/technicians"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+
+        assertThat(CAPTURED_TRACE_ID.get()).matches("[a-f0-9]{32}");
+        assertThat(CAPTURED_SERVICE_TRACE_ID.get()).isEqualTo(CAPTURED_TRACE_ID.get());
+    }
+
+    /** Captures the active request trace ID inside the servlet filter chain for propagation verification. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TraceCaptureConfiguration {
+        /** Registers a test-only filter inside Spring Boot's HTTP observation scope. */
+        @Bean
+        @Order(Ordered.LOWEST_PRECEDENCE)
+        OncePerRequestFilter traceContextCaptureFilter(Tracer tracer) {
+            return new OncePerRequestFilter() {
+                /** Records the current server span's trace ID and continues the request. */
+                @Override
+                protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+                        throws ServletException, IOException {
+                    Span currentSpan = tracer.currentSpan();
+                    if (currentSpan != null) CAPTURED_TRACE_ID.set(currentSpan.context().traceId());
+                    filterChain.doFilter(request, response);
+                }
+            };
+        }
+
+        /** Captures the trace ID active while the observed technician service operation runs. */
+        @Bean
+        ObservationHandler<Observation.Context> serviceObservationTraceCapture(Tracer tracer) {
+            return new ObservationHandler<>() {
+                /** Selects the observed technician listing operation. */
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                    return "technician.service.list".equals(context.getName());
+                }
+
+                /** Records the active child span's trace ID for the propagation assertion. */
+                @Override
+                public void onScopeOpened(Observation.Context context) {
+                    Span currentSpan = tracer.currentSpan();
+                    if (currentSpan != null) CAPTURED_SERVICE_TRACE_ID.set(currentSpan.context().traceId());
+                }
+            };
+        }
     }
 }
