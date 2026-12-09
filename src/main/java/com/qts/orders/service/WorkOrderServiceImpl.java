@@ -65,24 +65,24 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     /** Assigns an active technician, validates the expected version and records the event atomically. */
     @Override @Observed(name = "workorder.service.assign", contextualName = "workOrderAssignTechnician")
     @Transactional
-    public WorkOrderResponse assignTechnician(UUID workOrderId, AssignTechnicianRequest request) {
+    public WorkOrderResponse assignTechnician(UUID workOrderId, AssignTechnicianRequest request, String actor) {
         WorkOrder workOrder = findWorkOrder(workOrderId);
         checkVersion(workOrder, request.version());
         Technician technician = findActiveTechnician(request.technicianId());
         try {
-            workOrder.assign(technician, request.actor());
+            workOrder.assign(technician, actor);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             throw new BusinessConflictException(exception.getMessage());
         }
         workOrderRepository.saveAndFlush(workOrder);
-        recordChange(workOrder, WorkOrderChangeAction.TECHNICIAN_ASSIGNED, null, technician.getId().toString(), request.actor());
+        recordChange(workOrder, WorkOrderChangeAction.TECHNICIAN_ASSIGNED, null, technician.getId().toString(), actor);
         return workOrderMapper.toWorkOrderResponse(workOrder);
     }
 
     /** Removes an assignment only before work starts, updates the stage if it becomes unassigned, and audits it. */
     @Override @Observed(name = "workorder.service.unassign", contextualName = "workOrderUnassignTechnician")
     @Transactional
-    public WorkOrderResponse unassignTechnician(UUID workOrderId, UnassignTechnicianRequest request) {
+    public WorkOrderResponse unassignTechnician(UUID workOrderId, UnassignTechnicianRequest request, String actor) {
         WorkOrder workOrder = findWorkOrder(workOrderId);
         checkVersion(workOrder, request.version());
         Technician technician = technicianRepository.findById(request.technicianId())
@@ -93,14 +93,14 @@ public class WorkOrderServiceImpl implements WorkOrderService {
             throw new BusinessConflictException(exception.getMessage());
         }
         workOrderRepository.saveAndFlush(workOrder);
-        recordChange(workOrder, WorkOrderChangeAction.TECHNICIAN_REMOVED, technician.getId().toString(), workOrder.getStatus().name(), request.actor());
+        recordChange(workOrder, WorkOrderChangeAction.TECHNICIAN_REMOVED, technician.getId().toString(), workOrder.getStatus().name(), actor);
         return workOrderMapper.toWorkOrderResponse(workOrder);
     }
 
     /** Applies the supported stage transition only when the requesting technician is assigned. */
     @Override @Observed(name = "workorder.service.status", contextualName = "workOrderUpdateStatus")
     @Transactional
-    public WorkOrderResponse updateStatus(UUID workOrderId, UpdateWorkOrderStatusRequest request) {
+    public WorkOrderResponse updateStatus(UUID workOrderId, UpdateWorkOrderStatusRequest request, String actor) {
         WorkOrder workOrder = findWorkOrder(workOrderId);
         checkVersion(workOrder, request.version());
         boolean assigned = workOrder.getAssignments().stream().anyMatch(a -> a.getTechnician().getId().equals(request.technicianId()));
@@ -109,7 +109,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         if (!isAllowedTransition(previous, request.status())) throw new BusinessConflictException("Unsupported work-order status transition: " + previous + " -> " + request.status());
         workOrder.changeStatus(request.status());
         workOrderRepository.saveAndFlush(workOrder);
-        recordChange(workOrder, WorkOrderChangeAction.STATUS_CHANGED, previous.name(), request.status().name(), request.actor());
+        recordChange(workOrder, WorkOrderChangeAction.STATUS_CHANGED, previous.name(), request.status().name(), actor);
         return workOrderMapper.toWorkOrderResponse(workOrder);
     }
 
@@ -141,10 +141,9 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     /** Encodes the allowed lifecycle state machine. */
     private boolean isAllowedTransition(WorkOrderStatus current, WorkOrderStatus next) {
         return switch (current) {
-            case OPEN -> false;
+            case OPEN, COMPLETED, CANCELLED -> false;
             case ASSIGNED -> next == WorkOrderStatus.IN_PROGRESS || next == WorkOrderStatus.CANCELLED;
             case IN_PROGRESS -> next == WorkOrderStatus.COMPLETED || next == WorkOrderStatus.CANCELLED;
-            case COMPLETED, CANCELLED -> false;
         };
     }
 

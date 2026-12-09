@@ -64,7 +64,8 @@ Before creating or moving classes, inspect the existing source tree and Gradle b
 - Enable annotation processing with `management.observations.annotations.enabled=true`; use the Spring Boot `ObservedAspect` auto-configuration and keep the AspectJ weaver dependency available for proxies.
 - Include a Spring Boot Micrometer Tracing implementation (prefer `spring-boot-starter-opentelemetry` with OTLP) so observations can create spans as well as metrics.
 - Use W3C Trace Context (`traceparent`) for inbound and outbound propagation unless an integration requires another format. Keep propagation and export configuration in environment-specific properties; do not hardcode collector credentials or endpoints.
-- Configure OTLP export through `management.opentelemetry.tracing.export.otlp.*` and the `OTEL_EXPORTER_OTLP_*` environment variables. Do not require a collector for local startup; use an explicit environment toggle to enable exporting where a collector is available.
+- Configure OTLP export through `management.opentelemetry.tracing.export.otlp.*` and the `OTEL_EXPORTER_OTLP_*` environment variables. Local Docker Compose should start Jaeger all-in-one and route application traces to its OTLP HTTP receiver; production collector endpoints remain environment-specific.
+- Sample all traces in local Compose for reliable development visibility; set a production sampling probability appropriate to traffic volume and observability cost.
 - Keep OTLP metrics export independently configurable from trace export; do not enable a second metrics pipeline just by adding tracing support.
 - Preserve trace and span IDs in correlated logs through Spring Boot's tracing MDC support. Do not use trace IDs, span IDs, work-order IDs, actor names, or other per-request values as metric tags.
 - For outbound HTTP calls, build clients with Spring Boot's auto-configured `RestClient.Builder` or `WebClient.Builder` so trace context is propagated.
@@ -107,6 +108,9 @@ Before creating or moving classes, inspect the existing source tree and Gradle b
 - Do not commit secrets, tokens, or private keys.
 - Use the project's established configuration mechanism for environment-specific settings.
 - Do not weaken authentication, authorization, or input validation without an explicit requirement.
+- Keep the HTTP `SecurityFilterChain` in `com.qts.orders.config.SecurityConfig`. Until JWT authentication is implemented, leave the placeholder chain permissive; when adding JWT, permit only operational endpoints such as actuator health and authenticate API and documentation routes by default.
+- Do not add hardcoded or in-memory application credentials. When JWT is introduced, derive audit actors from the authenticated principal; public placeholder requests should use the explicit anonymous actor.
+- Use HTTPS anywhere bearer tokens or other credentials leave a local development environment.
 
 ## When finishing a task
 

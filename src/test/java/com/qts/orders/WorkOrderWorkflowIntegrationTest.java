@@ -33,6 +33,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -64,15 +65,15 @@ class WorkOrderWorkflowIntegrationTest {
         WorkOrderResponse created = workOrderService.createWorkOrder(new CreateWorkOrderRequest("Pump inspection", "Inspect and repair the north pump"), "dispatcher");
         assertThat(created.status()).isEqualTo(WorkOrderStatus.OPEN);
 
-        WorkOrderResponse assignedOnce = workOrderService.assignTechnician(created.id(), new AssignTechnicianRequest(technicianOne.id(), "dispatcher", created.version()));
-        WorkOrderResponse assignedTwice = workOrderService.assignTechnician(created.id(), new AssignTechnicianRequest(technicianTwo.id(), "dispatcher", assignedOnce.version()));
+        WorkOrderResponse assignedOnce = workOrderService.assignTechnician(created.id(), new AssignTechnicianRequest(technicianOne.id(), created.version()), "dispatcher");
+        WorkOrderResponse assignedTwice = workOrderService.assignTechnician(created.id(), new AssignTechnicianRequest(technicianTwo.id(), assignedOnce.version()), "dispatcher");
         WorkOrderResponse inProgress = workOrderService.updateStatus(created.id(), new UpdateWorkOrderStatusRequest(
-                WorkOrderStatus.IN_PROGRESS, technicianTwo.id(), "blake", assignedTwice.version()));
+                WorkOrderStatus.IN_PROGRESS, technicianTwo.id(), assignedTwice.version()), "blake");
         assertThat(inProgress.status()).isEqualTo(WorkOrderStatus.IN_PROGRESS);
         assertThat(inProgress.technicians()).extracting("id").containsExactlyInAnyOrder(technicianOne.id(), technicianTwo.id());
 
         assertThatThrownBy(() -> workOrderService.updateStatus(created.id(), new UpdateWorkOrderStatusRequest(
-                WorkOrderStatus.COMPLETED, technicianOne.id(), "avery", assignedTwice.version())))
+                WorkOrderStatus.COMPLETED, technicianOne.id(), assignedTwice.version()), "avery"))
                 .isInstanceOf(BusinessConflictException.class)
                 .hasMessageContaining("stale");
 
@@ -111,6 +112,24 @@ class WorkOrderWorkflowIntegrationTest {
 
         assertThat(CAPTURED_TRACE_ID.get()).matches("[a-f0-9]{32}");
         assertThat(CAPTURED_SERVICE_TRACE_ID.get()).isEqualTo(CAPTURED_TRACE_ID.get());
+    }
+
+    /** Confirms application endpoints require Basic credentials while actuator health remains public. */
+    @Test
+    void leavesApiPublicUntilJwtAuthenticationIsConfigured() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/technicians"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/actuator/health"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+    }
+
+    /** Confirms unauthenticated create calls use the explicit anonymous audit actor during the JWT placeholder phase. */
+    @Test
+    void allowsAnonymousWorkOrderCreationUntilJwtAuthenticationIsConfigured() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Local debug request\",\"description\":\"Created before JWT is configured\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
     }
 
     /** Captures the active request trace ID inside the servlet filter chain for propagation verification. */

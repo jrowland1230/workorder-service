@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import java.security.Principal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -26,7 +27,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -52,11 +52,11 @@ public class WorkOrderController {
     @ApiResponses({@ApiResponse(responseCode = "201", description = "Work order created"),
         @ApiResponse(responseCode = "400", description = "Invalid request")})
     public WorkOrderResponse createWorkOrder(@Valid @RequestBody CreateWorkOrderRequest request,
-                                             @RequestHeader(name = "X-Actor", defaultValue = "api") @jakarta.validation.constraints.Size(max = 200) String actor,
+                                             @Parameter(hidden = true) Principal principal,
                                              @Parameter(hidden = true) HttpServletRequest servletRequest) {
         logRequest("createWorkOrder", servletRequest, "titleLength=" + request.title().length()
-                + ", descriptionLength=" + request.description().length() + ", actorProvided=" + (actor != null));
-        return workOrderService.createWorkOrder(request, actor);
+                + ", descriptionLength=" + request.description().length());
+        return workOrderService.createWorkOrder(request, actorName(principal));
     }
 
     /** Retrieves one work order, including assigned technicians. */
@@ -89,10 +89,11 @@ public class WorkOrderController {
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Technician assigned"),
         @ApiResponse(responseCode = "404", description = "Work order or technician not found"), @ApiResponse(responseCode = "409", description = "Stale version or invalid assignment")})
     public WorkOrderResponse assignTechnician(@PathVariable UUID workOrderId, @Valid @RequestBody AssignTechnicianRequest request,
+                                               @Parameter(hidden = true) Principal principal,
                                                @Parameter(hidden = true) HttpServletRequest servletRequest) {
         logRequest("assignTechnician", servletRequest, "workOrderId=" + workOrderId + ", technicianId=" + request.technicianId()
-                + ", version=" + request.version() + ", actorProvided=" + (request.actor() != null));
-        return workOrderService.assignTechnician(workOrderId, request);
+                + ", version=" + request.version());
+        return workOrderService.assignTechnician(workOrderId, request, actorName(principal));
     }
 
     /** Removes an assignment while work is OPEN or ASSIGNED. */
@@ -101,10 +102,11 @@ public class WorkOrderController {
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Technician removed"),
         @ApiResponse(responseCode = "409", description = "Work has started or version is stale")})
     public WorkOrderResponse unassignTechnician(@PathVariable UUID workOrderId, @Valid @RequestBody UnassignTechnicianRequest request,
+                                                @Parameter(hidden = true) Principal principal,
                                                 @Parameter(hidden = true) HttpServletRequest servletRequest) {
         logRequest("unassignTechnician", servletRequest, "workOrderId=" + workOrderId + ", technicianId=" + request.technicianId()
-                + ", version=" + request.version() + ", actorProvided=" + (request.actor() != null));
-        return workOrderService.unassignTechnician(workOrderId, request);
+                + ", version=" + request.version());
+        return workOrderService.unassignTechnician(workOrderId, request, actorName(principal));
     }
 
     /** Changes the lifecycle stage when the actor technician is assigned and the transition is allowed. */
@@ -113,11 +115,11 @@ public class WorkOrderController {
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Status updated"),
         @ApiResponse(responseCode = "409", description = "Transition is invalid or version is stale")})
     public WorkOrderResponse updateStatus(@PathVariable UUID workOrderId, @Valid @RequestBody UpdateWorkOrderStatusRequest request,
+                                          @Parameter(hidden = true) Principal principal,
                                           @Parameter(hidden = true) HttpServletRequest servletRequest) {
         logRequest("updateStatus", servletRequest, "workOrderId=" + workOrderId + ", status=" + request.status()
-                + ", technicianId=" + request.technicianId() + ", version=" + request.version()
-                + ", actorProvided=" + (request.actor() != null));
-        return workOrderService.updateStatus(workOrderId, request);
+                + ", technicianId=" + request.technicianId() + ", version=" + request.version());
+        return workOrderService.updateStatus(workOrderId, request, actorName(principal));
     }
 
     /** Returns audit events in chronological order. */
@@ -134,5 +136,10 @@ public class WorkOrderController {
     /** Logs an endpoint's name, URI path, and safe parameter summary without request contents. */
     private void logRequest(String methodName, HttpServletRequest servletRequest, String parameters) {
         LOGGER.info("method={}, uri={}, parameters={}", methodName, servletRequest.getRequestURI(), parameters);
+    }
+
+    /** Returns the authenticated principal name, or an explicit placeholder until JWT auth is enabled. */
+    private String actorName(Principal principal) {
+        return principal == null ? "anonymous" : principal.getName();
     }
 }
