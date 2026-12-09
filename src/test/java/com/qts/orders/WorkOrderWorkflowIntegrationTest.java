@@ -2,6 +2,7 @@ package com.qts.orders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.hasSize;
 
 import com.qts.orders.dto.AssignTechnicianRequest;
 import com.qts.orders.dto.CreateTechnicianRequest;
@@ -22,6 +23,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,6 +133,115 @@ class WorkOrderWorkflowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Local debug request\",\"description\":\"Created before JWT is configured\"}"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
+    }
+
+    /** Exercises successful and rejected REST calls across the full work-order lifecycle. */
+    @Test
+    void completesHttpWorkflowAndReturnsExpectedFailureStatuses() throws Exception {
+        String technicianJson = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/technicians")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Morgan Tech\",\"email\":\"morgan-http@example.test\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String technicianId = jsonString(technicianJson, "id");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/technicians/{id}", technicianId))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/technicians"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/technicians")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"email\":\"bad-email\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+
+        String orderJson = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Boiler inspection\",\"description\":\"Inspect the east boiler\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String workOrderId = jsonString(orderJson, "id");
+        long initialVersion = jsonLong(orderJson, "version");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/work-orders/{id}", workOrderId))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        String assignedJson = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/work-orders/{id}/technicians", workOrderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"technicianId\":\"" + technicianId + "\",\"version\":" + initialVersion + "}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long assignedVersion = jsonLong(assignedJson, "version");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/work-orders?status=ASSIGNED&technicianId=" + technicianId + "&query=boiler"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$", hasSize(1)));
+        String progressJson = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/v1/work-orders/{id}/status", workOrderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\",\"technicianId\":\"" + technicianId
+                                + "\",\"version\":" + assignedVersion + "}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/v1/work-orders/{id}/status", workOrderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED\",\"technicianId\":\"" + technicianId
+                                + "\",\"version\":" + jsonLong(progressJson, "version") + "}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/work-orders/{id}/history", workOrderId))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$", hasSize(4)));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/work-orders/{id}/technicians", workOrderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"technicianId\":\"" + technicianId + "\",\"version\":" + assignedVersion + "}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict());
+
+        String removableOrderJson = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Valve repair\",\"description\":\"Replace the valve seal\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String removableOrderId = jsonString(removableOrderJson, "id");
+        String removableAssignedJson = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/work-orders/{id}/technicians", removableOrderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"technicianId\":\"" + technicianId + "\",\"version\":"
+                                + jsonLong(removableOrderJson, "version") + "}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/work-orders/{id}/technicians", removableOrderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"technicianId\":\"" + technicianId + "\",\"version\":"
+                                + jsonLong(removableAssignedJson, "version") + "}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/work-orders/{id}", "00000000-0000-0000-0000-000000000001"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+    }
+
+    /** Reads a string-valued UUID property from a small JSON response using a focused regex. */
+    private String jsonString(String json, String property) {
+        Matcher matcher = Pattern.compile("\\\"" + property + "\\\":\\\"([^\\\"]+)\\\"").matcher(json);
+        if (!matcher.find()) throw new AssertionError("JSON property not found: " + property);
+        return matcher.group(1);
+    }
+
+    /** Reads an integer-valued version property from a small JSON response using a focused regex. */
+    private long jsonLong(String json, String property) {
+        Matcher matcher = Pattern.compile("\\\"" + property + "\\\":(\\d+)").matcher(json);
+        if (!matcher.find()) throw new AssertionError("JSON property not found: " + property);
+        return Long.parseLong(matcher.group(1));
     }
 
     /** Captures the active request trace ID inside the servlet filter chain for propagation verification. */
