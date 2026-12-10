@@ -1,20 +1,21 @@
 package com.qts.orders.exception;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.qts.orders.controller.TechnicianController;
 import com.qts.orders.dto.CreateTechnicianRequest;
 import jakarta.servlet.http.HttpServletRequest;
-import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.http.ProblemDetail;
+
+import java.lang.reflect.Method;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /** Unit tests for API exception-to-ProblemDetail mappings. */
 class GlobalExceptionHandlerTest {

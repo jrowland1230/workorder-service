@@ -40,5 +40,23 @@ services:
       jaeger:
         condition: service_started
 
+  jmeter:
+    image: alpine/jmeter:5.6.3
+    profiles: ["performance"]
+    entrypoint: ["/bin/sh", "/tests/run-jmeter.sh"]
+    volumes:
+      - ./performance:/tests:ro
+      - ./performance/results:/results
+    environment:
+      JMETER_TARGET_HOST: ${JMETER_TARGET_HOST:-app}
+      JMETER_TARGET_PORT: ${JMETER_TARGET_PORT:-8080}
+      JMETER_THREADS: ${JMETER_THREADS:-6000}
+      JMETER_RAMP_SECONDS: ${JMETER_RAMP_SECONDS:-60}
+      JMETER_ITERATIONS: ${JMETER_ITERATIONS:-1}
+      JMETER_STARTUP_DELAY_SECONDS: ${JMETER_STARTUP_DELAY_SECONDS:-20}
+    depends_on:
+      app:
+        condition: service_started
+
 volumes:
   pgdata:

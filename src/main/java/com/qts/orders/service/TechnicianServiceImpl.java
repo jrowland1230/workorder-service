@@ -7,10 +7,11 @@ import com.qts.orders.exception.ResourceNotFoundException;
 import com.qts.orders.mapper.WorkOrderMapper;
 import com.qts.orders.repository.TechnicianRepository;
 import io.micrometer.observation.annotation.Observed;
-import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
 
 /** Transactional technician application service. */
 @Service

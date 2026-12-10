@@ -3,3 +3,5 @@ build/
 .idea/
 *.iml
 .env
+performance/results/*.jtl
+performance/results/*.log
