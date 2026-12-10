@@ -22,7 +22,7 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, UUID> {
     @Query("select distinct w from WorkOrder w left join w.assignments a where " +
             "(:status is null or w.status = :status) and " +
             "(:technicianId is null or a.technician.id = :technicianId) and " +
-            "(:query is null or lower(w.title) like lower(concat('%', :query, '%')) or lower(w.description) like lower(concat('%', :query, '%'))) " +
+            "(:query = '' or lower(w.title) like lower(concat('%', :query, '%')) or lower(w.description) like lower(concat('%', :query, '%'))) " +
             "order by w.createdAt desc")
     List<WorkOrder> search(@Param("status") WorkOrderStatus status, @Param("technicianId") UUID technicianId, @Param("query") String query);
 }

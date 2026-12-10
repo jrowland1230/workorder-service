@@ -32,8 +32,10 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     private final WorkOrderMapper workOrderMapper;
 
     /** Injects persistence and mapping collaborators. */
-    public WorkOrderServiceImpl(WorkOrderRepository workOrderRepository, TechnicianRepository technicianRepository,
-                                WorkOrderChangeRepository workOrderChangeRepository, WorkOrderMapper workOrderMapper) {
+    public WorkOrderServiceImpl(WorkOrderRepository workOrderRepository,
+                                TechnicianRepository technicianRepository,
+                                WorkOrderChangeRepository workOrderChangeRepository,
+                                WorkOrderMapper workOrderMapper) {
         this.workOrderRepository = workOrderRepository;
         this.technicianRepository = technicianRepository;
         this.workOrderChangeRepository = workOrderChangeRepository;
@@ -58,7 +60,8 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     @Override @Observed(name = "workorder.service.search", contextualName = "workOrderSearch")
     @Transactional(readOnly = true)
     public List<WorkOrderResponse> searchWorkOrders(WorkOrderStatus status, UUID technicianId, String query) {
-        String normalizedQuery = query == null || query.isBlank() ? null : query.trim();
+        // Bind an empty VARCHAR rather than NULL so PostgreSQL does not infer a binary type in the LIKE expression.
+        String normalizedQuery = query == null || query.isBlank() ? "" : query.trim();
         return workOrderRepository.search(status, technicianId, normalizedQuery).stream().map(workOrderMapper::toWorkOrderResponse).toList();
     }
 

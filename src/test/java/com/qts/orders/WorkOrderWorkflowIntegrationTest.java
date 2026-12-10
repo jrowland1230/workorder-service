@@ -37,6 +37,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -57,6 +58,7 @@ class WorkOrderWorkflowIntegrationTest {
     @Autowired private WorkOrderService workOrderService;
     @Autowired private MeterRegistry meterRegistry;
     @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbcTemplate;
     private static final AtomicReference<String> CAPTURED_TRACE_ID = new AtomicReference<>();
     private static final AtomicReference<String> CAPTURED_SERVICE_TRACE_ID = new AtomicReference<>();
 
@@ -87,6 +89,50 @@ class WorkOrderWorkflowIntegrationTest {
         assertThat(history.getFirst().action().name()).isEqualTo("CREATED");
         assertThat(history.getLast().newValue()).isEqualTo("IN_PROGRESS");
         assertThat(meterRegistry.find("workorder.service.create").timer()).isNotNull();
+    }
+
+    /** Verifies the versioned Flyway seed migration creates the requested reference dataset. */
+    @Test
+    void seedsTechniciansOrdersAssignmentsAndLifecycleHistory() {
+        String technicianIds = "00000000-0000-4000-8000-0000000000%";
+        String workOrderIds = "00000000-0000-4000-8000-0000000001%";
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM technicians WHERE id::text LIKE ?", Long.class, technicianIds)).isEqualTo(20L);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM work_orders WHERE id::text LIKE ?", Long.class, workOrderIds)).isEqualTo(10L);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM work_order_assignments WHERE work_order_id::text LIKE ?", Long.class, workOrderIds))
+                .isEqualTo(21L);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM work_order_changes WHERE work_order_id::text LIKE ?", Long.class, workOrderIds))
+                .isEqualTo(39L);
+        assertThat(countSeededOrdersByStatus(workOrderIds, "OPEN")).isEqualTo(2L);
+        assertThat(countSeededOrdersByStatus(workOrderIds, "ASSIGNED")).isEqualTo(2L);
+        assertThat(countSeededOrdersByStatus(workOrderIds, "IN_PROGRESS")).isEqualTo(3L);
+        assertThat(countSeededOrdersByStatus(workOrderIds, "COMPLETED")).isEqualTo(2L);
+        assertThat(countSeededOrdersByStatus(workOrderIds, "CANCELLED")).isEqualTo(1L);
+    }
+
+    /** Confirms an omitted text parameter is safely converted to an unfiltered PostgreSQL search. */
+    @Test
+    void searchesWorkOrdersWhenTextFilterIsOmitted() throws Exception {
+        assertThat(workOrderService.searchWorkOrders(null, null, null)).isNotEmpty();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/work-orders"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/work-orders?status=in_progress"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/work-orders?status=not-a-stage"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+    }
+
+    /** Counts seed work orders in one lifecycle stage without including random test-created records. */
+    private long countSeededOrdersByStatus(String seedIdPattern, String status) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM work_orders WHERE id::text LIKE ? AND status = ?",
+                Long.class, seedIdPattern, status);
     }
 
     /** Confirms a W3C traceparent is extracted for the MVC request that invokes an observed service. */

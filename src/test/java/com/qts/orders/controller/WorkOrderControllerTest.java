@@ -24,7 +24,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Unit tests for work-order endpoint delegation, actor selection and error propagation. */
 @ExtendWith(MockitoExtension.class)
@@ -83,8 +85,16 @@ class WorkOrderControllerTest {
         when(workOrderService.searchWorkOrders(WorkOrderStatus.ASSIGNED, technicianId, "boiler"))
                 .thenReturn(List.of(expected));
 
-        assertThat(workOrderController.searchWorkOrders(WorkOrderStatus.ASSIGNED, technicianId, "boiler", servletRequest()))
+        assertThat(workOrderController.searchWorkOrders("assigned", technicianId, "boiler", servletRequest()))
                 .containsExactly(expected);
+    }
+
+    /** Rejects unknown lifecycle stages as client errors instead of passing them to persistence. */
+    @Test
+    void rejectsInvalidStatusFilter() {
+        assertThatThrownBy(() -> workOrderController.searchWorkOrders("not-a-stage", null, null, servletRequest()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
     /** Propagates search failures instead of disguising a backend error as an empty result. */

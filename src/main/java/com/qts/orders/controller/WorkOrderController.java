@@ -13,9 +13,11 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.security.Principal;
 import org.slf4j.Logger;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /** REST endpoints for work-order creation, assignment, progress, search and audit. */
 @RestController
@@ -74,13 +77,16 @@ public class WorkOrderController {
     @GetMapping
     @Operation(summary = "Search work orders")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Matching work orders")})
-    public List<WorkOrderResponse> searchWorkOrders(@Parameter(description = "Filter by lifecycle stage") @RequestParam(required = false) WorkOrderStatus status,
+    public List<WorkOrderResponse> searchWorkOrders(@Parameter(description = "Filter by lifecycle stage",
+                                                            schema = @Schema(implementation = WorkOrderStatus.class))
+                                                    @RequestParam(required = false) String status,
                                                     @Parameter(description = "Filter by assigned technician UUID") @RequestParam(required = false) UUID technicianId,
                                                     @Parameter(description = "Substring searched in title and description") @RequestParam(required = false) String query,
                                                     @Parameter(hidden = true) HttpServletRequest servletRequest) {
-        logRequest("searchWorkOrders", servletRequest, "status=" + status + ", technicianId=" + technicianId
+        WorkOrderStatus normalizedStatus = parseStatus(status);
+        logRequest("searchWorkOrders", servletRequest, "status=" + normalizedStatus + ", technicianId=" + technicianId
                 + ", queryProvided=" + (query != null && !query.isBlank()));
-        return workOrderService.searchWorkOrders(status, technicianId, query);
+        return workOrderService.searchWorkOrders(normalizedStatus, technicianId, query);
     }
 
     /** Adds a technician to the work order using its expected version. */
@@ -141,5 +147,15 @@ public class WorkOrderController {
     /** Returns the authenticated principal name, or an explicit placeholder until JWT auth is enabled. */
     private String actorName(Principal principal) {
         return principal == null ? "anonymous" : principal.getName();
+    }
+
+    /** Parses a case-insensitive lifecycle query value and returns HTTP 400 for unsupported stages. */
+    private WorkOrderStatus parseStatus(String status) {
+        if (status == null || status.isBlank()) return null;
+        try {
+            return WorkOrderStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid work-order status: " + status, exception);
+        }
     }
 }

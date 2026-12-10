@@ -87,7 +87,7 @@ class WorkOrderServiceImplTest {
     @Test
     void searchesWithOptionalCriteria() {
         WorkOrder workOrder = new WorkOrder("Fan", "Inspect bearing");
-        when(workOrderRepository.search(null, null, null)).thenReturn(List.of(workOrder));
+        when(workOrderRepository.search(null, null, "")).thenReturn(List.of(workOrder));
         when(workOrderMapper.toWorkOrderResponse(workOrder)).thenAnswer(invocation -> response(invocation.getArgument(0)));
 
         assertThat(workOrderService.searchWorkOrders(null, null, "   "))
