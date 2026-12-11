@@ -21,9 +21,10 @@ Use `com.qts.orders` as the base package. This project uses package-by-layer. Pu
 - `com.qts.orders.dto` — request and response DTOs
 - `com.qts.orders.mapper` — entity/DTO mapper classes
 - `com.qts.orders.messaging` — JMS consumers and producers, if JMS is configured
-- `com.qts.orders.config` — application, auditing, security, and database configuration
+- `com.qts.orders.config` — application, auditing, security, webclients, and database configuration
 - `com.qts.orders.utils` — small, stateless, reusable helpers shared across multiple features or layers. Keep feature-specific business rules in the service/domain layer, entity/DTO mapping in `mapper`, and one-off helpers near their owning feature; do not use `utils` as a general-purpose dumping ground.
 - `com.qts.orders.exception` — shared exception handling, including `GlobalExceptionHandler`
+- `com.qts.orders.gateway` — outbound adapters for calls this service makes to other services. Keep remote API calls, transport-specific details, and translation of remote responses or failures here; expose typed gateway interfaces to services so business logic does not depend on HTTP clients. Configure `RestClient` or `WebClient` in `config` and build clients with Spring Boot's auto-configured builders so trace context propagates. Keep business rules in `service` and do not put inbound REST controllers or local database access in `gateway`.
 
 Before creating or moving classes, inspect the existing source tree and Gradle build files. Follow this layout for new classes. If existing classes are outside it, describe the proposed moves and wait for the user to request those moves before changing them.
 
@@ -107,6 +108,7 @@ Before creating or moving classes, inspect the existing source tree and Gradle b
 
 - Do not commit secrets, tokens, or private keys.
 - Use the project's established configuration mechanism for environment-specific settings.
+- Put shared outbound `WebClient` bean configuration in `com.qts.orders.config.WebClientConfig`. Build clients from Spring Boot's injected `WebClient.Builder` so tracing and other auto-configuration are retained; use named or qualified beans when integrations require different settings. Externalize base URLs, timeouts, and credentials, and keep request behavior and business logic in gateway/service classes rather than configuration.
 - Do not weaken authentication, authorization, or input validation without an explicit requirement.
 - Keep the HTTP `SecurityFilterChain` in `com.qts.orders.config.SecurityConfig`. Until JWT authentication is implemented, leave the placeholder chain permissive; when adding JWT, permit only operational endpoints such as actuator health and authenticate API and documentation routes by default.
 - Do not add hardcoded or in-memory application credentials. When JWT is introduced, derive audit actors from the authenticated principal; public placeholder requests should use the explicit anonymous actor.
