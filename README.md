@@ -1,3 +1,12 @@
+
+
+
+
+
+
+
+
+
 # Work Order Service
 
 A Java REST API for maintenance and repair work. Operational users can create work orders, assign one or more technicians, move work through its lifecycle, search existing orders, and review an audit history. The service uses PostgreSQL, Flyway migrations, Spring Data JPA, and optimistic locking for concurrent updates.
@@ -46,6 +55,43 @@ The JMeter runner is opt-in through the `performance` Compose profile; it does n
 | Jaeger UI | [http://localhost:16686](http://localhost:16686) |
 
 `docker compose down` stops the containers while preserving the database volume. `docker compose down -v` deletes the local PostgreSQL volume; the next startup creates a fresh schema and reruns all Flyway migrations.
+
+## Example AWS deployment architecture
+
+This is a proposed production shape for the current Dockerized Spring Boot API. The repository currently provides a local Docker Compose setup; it does not provision these AWS resources.
+
+```mermaid
+flowchart LR
+    User[Operational user or client] --> DNS[Amazon Route 53]
+    DNS --> ALB[Application Load Balancer<br/>HTTPS]
+
+    subgraph VPC[Amazon VPC]
+        subgraph Public[Public subnets]
+            ALB
+        end
+        subgraph PrivateApp[Private application subnets]
+            ECS[Amazon ECS service<br/>AWS Fargate tasks<br/>Spring Boot REST API]
+            ADOT[AWS Distro for OpenTelemetry<br/>collector sidecar]
+        end
+        subgraph PrivateDb[Private database subnets]
+            RDS[(Amazon RDS for PostgreSQL<br/>Multi-AZ)]
+        end
+        ECS --> RDS
+    end
+
+    ECR[Amazon ECR<br/>container image] --> ECS
+    ECS --> Secrets[AWS Secrets Manager<br/>DB credentials]
+    ECS --> Logs[Amazon CloudWatch<br/>logs and metrics]
+    ECS --> ADOT --> XRay[AWS X-Ray<br/>traces]
+```
+
+- **Route 53 and the load balancer** provide a DNS name and HTTPS entry point. The load balancer forwards API requests to healthy application tasks.
+- **ECS on Fargate** runs the Spring Boot container in private subnets and can scale the task count. The container image is stored in **ECR**.
+- **RDS for PostgreSQL** stores work orders, technicians, assignments, and audit history. Multi-AZ supports database availability; the database stays in private subnets and accepts connections from the application only.
+- **Flyway** applies versioned schema migrations when the application starts. **Secrets Manager** supplies database credentials to the task rather than embedding them in the image.
+- **CloudWatch** receives application logs and metrics. An **AWS Distro for OpenTelemetry** collector can receive OTLP traces from Spring Boot and export them to **X-Ray**.
+
+Authentication and authorization are not implemented in this project yet. Add those controls and define task/network IAM permissions before treating this example as a deployable production design.
 
 ## Performance testing with JMeter
 
