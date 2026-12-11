@@ -3,7 +3,7 @@
 ## Tech stack and environment
 
 - Language: Java 21. Use Java records for request/response DTOs and immutable projections when appropriate.
-- Framework: Use the Spring Boot version and dependencies configured by this project. The application uses Spring MVC, Spring Data JPA, Jakarta Validation, and Actuator where configured.
+- Framework: Spring Boot 4.2.0. Use the dependencies configured by this project; the application uses Spring MVC, Spring Data JPA, Jakarta Validation, and Actuator where configured.
 - Build tool: Use the Gradle Wrapper (`./gradlew`).
 - Database: PostgreSQL. Use Flyway for schema migrations.
 - Testing: Follow the test frameworks and Gradle tasks configured in this repository. Prefer JUnit 5, AssertJ, Mockito, and Testcontainers if they are already configured.
