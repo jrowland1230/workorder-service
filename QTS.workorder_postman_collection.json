@@ -1,0 +1,500 @@
+{
+  "info": {
+    "_postman_id": "e94c1a9d-b4cf-4cad-8f7e-5bac4ede48d8",
+    "name": "QTS",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "1710644",
+    "_collection_link": "https://go.postman.co/collection/1710644-e94c1a9d-b4cf-4cad-8f7e-5bac4ede48d8?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Technicians",
+      "item": [
+        {
+          "name": "Create Technician",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Tom Hunt\",\n    \"email\": \"tom_hunt@email.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/technicians",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "technicians"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Technician by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Tom Hunt\",\n    \"email\": \"tom_hunt@email.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/technicians/00000000-0000-4000-8000-000000000001",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "technicians",
+                "00000000-0000-4000-8000-000000000001"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Active Technicians",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Tom Hunt\",\n    \"email\": \"tom_hunt@email.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/technicians",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "technicians"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health Metics Traces",
+      "item": [
+        {
+          "name": "Read Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{environment}}/actuator/metrics",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Traces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:16686",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "16686"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{environment}}/actuator/health",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Work Orders",
+      "item": [
+        {
+          "name": "Search",
+          "item": [
+            {
+              "name": "Read Work Orders",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{environment}}/api/v1/work-orders",
+                  "host": [
+                    "{{environment}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "work-orders"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Read Work Orders (assigned)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{environment}}/api/v1/work-orders?status=ASSIGNED",
+                  "host": [
+                    "{{environment}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "work-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "ASSIGNED"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Read Work Orders (completed)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{environment}}/api/v1/work-orders?status=COMPLETED",
+                  "host": [
+                    "{{environment}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "work-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "COMPLETED"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Read Work Orders (cancelled)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{environment}}/api/v1/work-orders?status=CANCELLED",
+                  "host": [
+                    "{{environment}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "work-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "CANCELLED"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Read Work Orders (open)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{environment}}api/v1/work-orders?status=OPEN",
+                  "host": [
+                    "{{environment}}api"
+                  ],
+                  "path": [
+                    "v1",
+                    "work-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "OPEN"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Read Work Orders (in_progress)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{environment}}/api/v1/work-orders?status=IN_PROGRESS",
+                  "host": [
+                    "{{environment}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "work-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "IN_PROGRESS"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Read Work Order by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders/00000000-0000-4000-8000-000000000105",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders",
+                "00000000-0000-4000-8000-000000000105"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Work Order History by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders/0000000-0000-4000-8000-000000000105/history",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders",
+                "0000000-0000-4000-8000-000000000105",
+                "history"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Work Order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"title\": \"Change cabin filter\",\n    \"description\": \"Inspect and replace cabin filter.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Work Order",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"status\": \"Completed\",\n    \"technicianId\": \"00000000-0000-4000-8000-000000000006\",\n    \"version\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders/00000000-0000-4000-8000-000000000105/status",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders",
+                "00000000-0000-4000-8000-000000000105",
+                "status"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Assign Work Order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"technicianId\": \"00000000-0000-4000-8000-000000000005\",\n    \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders/00000000-0000-4000-8000-000000000102/technicians",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders",
+                "00000000-0000-4000-8000-000000000102",
+                "technicians"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unassign Work Order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"technicianId\": \"00000000-0000-4000-8000-000000000010\",\n    \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders/00000000-0000-4000-8000-000000000109/technicians",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders",
+                "00000000-0000-4000-8000-000000000109",
+                "technicians"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Status Work Order",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"status\": \"CANCELLED\",\n    \"technicianId\": \"00000000-0000-4000-8000-000000000005\",\n    \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{environment}}/api/v1/work-orders/00000000-0000-4000-8000-000000000102/status",
+              "host": [
+                "{{environment}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "work-orders",
+                "00000000-0000-4000-8000-000000000102",
+                "status"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
