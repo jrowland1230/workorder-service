@@ -66,16 +66,22 @@ docker compose --profile performance run --rm jmeter
 
 If required services are not running, Compose starts the JMeter service's dependencies. By default, the plan runs 6,000 one-iteration virtual users over a 60-second ramp after a 20-second startup delay. Each user sends seven API requests, for 42,000 total requests. This is a substantial local load. A run creates records that remain in PostgreSQL.
 
-Override the load, for example, to run 100 virtual users over a 20-second ramp:
+The default plan models 6,000 one-shot user journeys ramped over one minute; that is about 100 user starts per second, not 100 users held active at once. To run a sustained 100-user test for 60 seconds, use the dedicated looping plan. It applies a 200 ms pause before each HTTP request, then saves its results separately:
 
 ```bash
+JMETER_TEST_PLAN=workorder-api-100-concurrent.jmx \
 JMETER_THREADS=100 \
-JMETER_RAMP_SECONDS=20 \
-JMETER_ITERATIONS=1 \
+JMETER_RAMP_SECONDS=1 \
+JMETER_DURATION_SECONDS=60 \
+JMETER_THINK_TIME_MS=200 \
+JMETER_STARTUP_DELAY_SECONDS=20 \
+JMETER_RESULTS_FILE=workorder-api-100-concurrent.jtl \
+JMETER_LOG_FILE=jmeter-100-concurrent.log \
+JMETER_REPORT_DIR=html-100-concurrent \
 docker compose --profile performance run --rm jmeter
 ```
 
-The runner writes fresh results and regenerates the HTML dashboard each time:
+For the default plan, the runner writes fresh results and regenerates the HTML dashboard each time:
 
 - JMeter report: `performance/results/html/index.html`
 - Sample data: `performance/results/workorder-api.jtl`
@@ -87,7 +93,7 @@ Open the HTML report directly from the project root on macOS with:
 open performance/results/html/index.html
 ```
 
-See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for a summary of the latest recorded run.
+For the 100-user plan, open `performance/results/html-100-concurrent/index.html`. See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for the latest measurements.
 
 ## Stop or reset
 

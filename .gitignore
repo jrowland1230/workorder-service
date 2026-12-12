@@ -5,3 +5,4 @@ build/
 .env
 performance/results/*.jtl
 performance/results/*.log
+performance/results/html*/

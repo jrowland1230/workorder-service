@@ -114,18 +114,11 @@ docker compose --profile performance run --rm jmeter
 
 The JMeter container waits 20 seconds after its dependencies start so the API can finish booting; override this with `JMETER_STARTUP_DELAY_SECONDS` if needed. Other supported overrides are `JMETER_TARGET_HOST` and `JMETER_TARGET_PORT` (defaults: `app` and `8080`). JMeter logs are written to `performance/results/jmeter.log`. The runner removes the previous HTML dashboard before each run, so the report cannot silently keep showing counts from an earlier run. Open `performance/results/html/index.html` only after JMeter exits successfully. Each iteration creates new records that remain in the database; use `docker compose down -v` to reset local data.
 
+The default run sends about 100 one-shot user journeys per second; it does not hold 100 concurrent users. To run a sustained 100-user scenario for one minute, use the dedicated plan and command in [STARTUP.md](STARTUP.md). Its results are saved separately under `performance/results/*100-concurrent*`.
+
 ### Latest recorded run
 
-The latest local run (December 10, 2026) used the default configuration: 6,000 one-iteration users ramped over 60 seconds. It completed all **42,000 HTTP requests** with **0 errors**. Each of the seven workflow requests ran 6,000 times. Create endpoints returned `201`; assignment, lifecycle, search, and history endpoints returned `200`.
-
-| Measurement | Result |
-| --- | ---: |
-| Completed workflows | About 100 per second |
-| HTTP request throughput | 700.7 requests per second |
-| Per-request response time | 1.4 ms average; 4 ms p95; 6 ms p99; 127 ms maximum |
-| End-to-end workflow duration | 10.3 ms average; 15 ms p95; 249 ms maximum |
-
-These are measurements from one local run, not a production capacity guarantee. Response times are recorded at millisecond precision, so the very low per-request values should be treated as indicative rather than exact. The JTL and generated dashboard contain the detailed results.
+The latest local run (December 12, 2026) used the sustained 100-concurrent-user plan. It ran for 60 seconds, recorded **28,053 HTTP samples with 0 errors**, and reached about **470 requests per second**. JMeter reported 100 active threads in both 30-second intervals; the JTL recorded at least 100 active threads in 99.2% of samples. See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for the full results and prior ramp-test comparison.
 
 ## Project structure
 
