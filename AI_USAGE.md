@@ -41,3 +41,22 @@ flowchart LR
 ```
 
 The API uses PostgreSQL through Spring Boot's configured datasource. Flyway owns schema changes. Service methods define transaction boundaries, and `spring.jpa.open-in-view=false` keeps persistence access inside those boundaries. Jaeger is a local tracing receiver; OTLP trace export is enabled by the Docker Compose configuration and is disabled by default for a direct local application run. No outbound microservice data flow is active today.
+
+## Planned JWT policy flow (not implemented)
+
+The following flow shows the intended authorization design once JWT resource-server support is added. It is a target design, not current behavior.
+
+```mermaid
+flowchart LR
+    Client[HTTP client] --> Token[JWT bearer token]
+    Token --> ResourceServer[Spring Security resource server validates token]
+    ResourceServer --> Authorities[Map trusted claims to authorities]
+    Authorities --> Policy[Controller method policy<br/>@PreAuthorize]
+    Policy --> Service[Service checks resource-specific rules<br/>e.g. assigned technician]
+    Service --> Repository[Spring Data JPA]
+    Repository --> PostgreSQL[(PostgreSQL)]
+    Service -. observations and trace context .-> OTLP[OTLP exporter]
+    OTLP --> Jaeger[Jaeger or configured collector]
+```
+
+Controller policies should check endpoint-level permissions from mapped JWT authorities (for example, `workorder:update`). Service/domain checks should enforce record-specific rules using the authenticated principal, such as verifying that the caller is assigned to the requested work order. Do not authorize based on an actor or technician UUID supplied only in the request body. Continue to record the authenticated principal as the audit actor.
