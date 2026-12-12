@@ -1,7 +1,5 @@
 package com.qts.orders.mapper;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.qts.orders.dto.CreateTechnicianRequest;
 import com.qts.orders.dto.CreateWorkOrderRequest;
 import com.qts.orders.entity.Technician;
@@ -10,9 +8,12 @@ import com.qts.orders.entity.WorkOrderAssignment;
 import com.qts.orders.entity.WorkOrderChange;
 import com.qts.orders.enums.WorkOrderChangeAction;
 import com.qts.orders.enums.WorkOrderStatus;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /** Unit tests for MapStruct-generated DTO and entity conversions. */
 class WorkOrderMapperTest {

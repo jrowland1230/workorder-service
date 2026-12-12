@@ -1,10 +1,5 @@
 package com.qts.orders.controller;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import com.qts.orders.dto.AssignTechnicianRequest;
 import com.qts.orders.dto.CreateWorkOrderRequest;
 import com.qts.orders.dto.UnassignTechnicianRequest;
@@ -16,9 +11,6 @@ import com.qts.orders.enums.WorkOrderStatus;
 import com.qts.orders.exception.BusinessConflictException;
 import com.qts.orders.exception.ResourceNotFoundException;
 import com.qts.orders.service.WorkOrderService;
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +19,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** Unit tests for work-order endpoint delegation, actor selection and error propagation. */
 @ExtendWith(MockitoExtension.class)

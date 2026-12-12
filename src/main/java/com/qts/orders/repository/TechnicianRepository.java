@@ -1,9 +1,10 @@
 package com.qts.orders.repository;
 
 import com.qts.orders.entity.Technician;
+import org.springframework.data.jpa.repository.JpaRepository;
+
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Persistence operations for technician records. */
 public interface TechnicianRepository extends JpaRepository<Technician, UUID> {

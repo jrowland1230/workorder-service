@@ -1,12 +1,13 @@
 package com.qts.orders.entity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import com.qts.orders.enums.WorkOrderChangeAction;
 import com.qts.orders.enums.WorkOrderStatus;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Unit tests for work-order domain invariants and assignment value objects. */
 class WorkOrderDomainTest {

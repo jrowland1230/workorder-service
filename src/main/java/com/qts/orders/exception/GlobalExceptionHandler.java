@@ -1,19 +1,20 @@
 package com.qts.orders.exception;
 
 import jakarta.persistence.OptimisticLockException;
-import java.net.URI;
-import java.util.stream.Collectors;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.web.ErrorResponse;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import jakarta.servlet.http.HttpServletRequest;
+
+import java.net.URI;
+import java.util.stream.Collectors;
 
 /** Converts expected API failures into consistent RFC 9457 problem responses. */
 @RestControllerAdvice

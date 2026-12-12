@@ -18,10 +18,11 @@ import com.qts.orders.repository.TechnicianRepository;
 import com.qts.orders.repository.WorkOrderChangeRepository;
 import com.qts.orders.repository.WorkOrderRepository;
 import io.micrometer.observation.annotation.Observed;
-import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
 
 /** Implements work-order use cases with atomic audit recording and optimistic concurrency. */
 @Service
