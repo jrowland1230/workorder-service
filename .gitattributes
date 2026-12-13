@@ -22,7 +22,7 @@ gradlew.bat   text eol=crlf
 
 # ---------- Linguist: keep the Languages bar focused on Java ----------
 
-# Flyway migrations (Postgres SQL) - hide so SQL doesn't dominate the stats
+# Flyway migrations (Postgres SQL) - hide so SQL doesn't dominate the stats.
 src/main/resources/db/migration/**  linguist-detectable=false
 
 # Use this instead if you WANT SQL counted as a language
