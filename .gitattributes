@@ -1,0 +1,48 @@
+# ---------- Line endings ----------
+* text=auto eol=lf
+*.java        text eol=lf
+*.sql         text eol=lf
+*.properties  text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+*.xml         text eol=lf
+*.md          text eol=lf
+*.sh          text eol=lf
+*.bat         text eol=crlf
+gradlew       text eol=lf
+gradlew.bat   text eol=crlf
+
+# ---------- Binary files ----------
+*.jar         binary
+*.war         binary
+*.class       binary
+*.png         binary
+*.jpg         binary
+*.ico         binary
+
+# ---------- Linguist: keep the Languages bar focused on Java ----------
+
+# Flyway migrations (Postgres SQL) - hide so SQL doesn't dominate the stats
+src/main/resources/db/migration/**  linguist-detectable=false
+
+# Use this instead if you WANT SQL counted as a language
+# src/main/resources/db/migration/**  linguist-language=PLpgSQL
+
+# Spring Boot templates and static assets
+src/main/resources/templates/**  linguist-detectable=false
+src/main/resources/static/**     linguist-vendored
+
+# OpenTelemetry / Elastic APM agent files and config
+otel/**                     linguist-vendored
+agents/**                   linguist-vendored
+opentelemetry-javaagent.jar binary linguist-vendored
+
+# Generated code (OpenAPI clients, MapStruct, etc.)
+build/**                    linguist-generated
+target/**                   linguist-generated
+src/generated/**            linguist-generated
+**/generated-sources/**     linguist-generated
+
+# Docs and lockfiles
+docs/**                     linguist-documentation
+gradle/wrapper/**           linguist-vendored
